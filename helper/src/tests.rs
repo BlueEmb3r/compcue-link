@@ -51,6 +51,10 @@ fn what_leaves_the_computer() {
         // and in the same order, so both helpers send the same bytes
         assert_eq!(out.to_string(), c["out"].to_string());
     }
+    for c in cases("markActive") {
+        let active = if c["active"].is_null() { None } else { Some(&c["active"]) };
+        assert_eq!(mark_active(&c["list"], active), c["out"], "mark {}", c["list"]);
+    }
     for c in cases("minimizeGame") {
         assert_eq!(minimize_game(&c["body"]).unwrap_or(Value::Null), c["out"], "game {}", c["body"]);
     }

@@ -222,6 +222,39 @@ pub fn minimize(path: &str, body: &Value) -> Value {
     strip(body, 0)
 }
 
+/// Mark the player's own seat in the game's player list: `active` is the active player's Riot ID (or summoner name)
+/// as the game reports it. Exactly one match marks that seat `isMe`; none or several mark nothing.
+pub fn mark_active(list: &Value, active: Option<&Value>) -> Value {
+    let norm = |v: Option<&Value>| v.and_then(|x| x.as_str()).map(|s| s.trim().to_lowercase()).unwrap_or_default();
+    let Some(arr) = list.as_array() else { return list.clone() };
+    let id = {
+        let r = norm(active.and_then(|a| a.get("riotId")));
+        if r.is_empty() { norm(active.and_then(|a| a.get("summonerName"))) } else { r }
+    };
+    if id.is_empty() {
+        return list.clone();
+    }
+    let same = |p: &Value| {
+        let r = norm(p.get("riotId"));
+        r == id || (r.is_empty() && norm(p.get("summonerName")) == id)
+    };
+    if arr.iter().filter(|p| same(p)).count() != 1 {
+        return list.clone();
+    }
+    Value::Array(
+        arr.iter()
+            .map(|p| match p {
+                Value::Object(m) if same(p) => {
+                    let mut m = m.clone();
+                    m.insert("isMe".into(), Value::Bool(true));
+                    Value::Object(m)
+                }
+                _ => p.clone(),
+            })
+            .collect(),
+    )
+}
+
 /// The scoreboard of the game in progress, cut to champion, side, level and item ids. None when it is not a list.
 pub fn minimize_game(body: &Value) -> Option<Value> {
     let list = body.as_array()?;
@@ -233,6 +266,10 @@ pub fn minimize_game(body: &Value) -> Option<Value> {
                     Value::Object(m) => m,
                     _ => Map::new(),
                 };
+                // the one seat marked as the player's own (mark_active); no names leave the computer
+                if p.get("isMe") == Some(&Value::Bool(true)) {
+                    o.insert("isMe".into(), Value::Bool(true));
+                }
                 let items = match p.get("items") {
                     Some(Value::Array(a)) => a.iter().take(12).map(|i| pick(Some(i), &["itemID"])).collect(),
                     _ => Vec::new(),

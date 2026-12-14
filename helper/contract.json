@@ -1,6 +1,6 @@
 {
  "note": "Made by scripts/link/contract.ts from the app's TypeScript. Do not edit: the helper's tests read it.",
- "version": "0.5.0",
+ "version": "0.5.1",
  "constants": {
   "LINK_PROTOCOL": 1,
   "LINK_PING": "{\"t\":\"ping\"}",
@@ -2809,6 +2809,146 @@
    "out": null
   }
  ],
+ "markActive": [
+  {
+   "list": [
+    {
+     "championName": "Ahri",
+     "riotId": "A#b"
+    },
+    {
+     "championName": "Ahri",
+     "riotId": "c#d"
+    }
+   ],
+   "active": {
+    "riotId": "a#B"
+   },
+   "out": [
+    {
+     "championName": "Ahri",
+     "riotId": "A#b",
+     "isMe": true
+    },
+    {
+     "championName": "Ahri",
+     "riotId": "c#d"
+    }
+   ]
+  },
+  {
+   "list": [
+    {
+     "championName": "Ahri",
+     "riotId": "a#b"
+    },
+    {
+     "championName": "Zed",
+     "riotId": "a#b"
+    }
+   ],
+   "active": {
+    "riotId": "a#b"
+   },
+   "out": [
+    {
+     "championName": "Ahri",
+     "riotId": "a#b"
+    },
+    {
+     "championName": "Zed",
+     "riotId": "a#b"
+    }
+   ]
+  },
+  {
+   "list": [
+    {
+     "championName": "Ahri",
+     "riotId": "a#b"
+    }
+   ],
+   "active": {
+    "riotId": "x#y"
+   },
+   "out": [
+    {
+     "championName": "Ahri",
+     "riotId": "a#b"
+    }
+   ]
+  },
+  {
+   "list": [
+    {
+     "championName": "Ahri",
+     "summonerName": "Old"
+    },
+    {
+     "championName": "Zed",
+     "riotId": "z#1"
+    }
+   ],
+   "active": {
+    "summonerName": "old"
+   },
+   "out": [
+    {
+     "championName": "Ahri",
+     "summonerName": "Old",
+     "isMe": true
+    },
+    {
+     "championName": "Zed",
+     "riotId": "z#1"
+    }
+   ]
+  },
+  {
+   "list": [
+    {
+     "championName": "Ahri",
+     "riotId": "a#b"
+    }
+   ],
+   "active": null,
+   "out": [
+    {
+     "championName": "Ahri",
+     "riotId": "a#b"
+    }
+   ]
+  },
+  {
+   "list": [
+    {
+     "championName": "Ahri",
+     "riotId": "a#b"
+    }
+   ],
+   "active": {
+    "riotId": ""
+   },
+   "out": [
+    {
+     "championName": "Ahri",
+     "riotId": "a#b"
+    }
+   ]
+  },
+  {
+   "list": "x",
+   "active": {
+    "riotId": "a#b"
+   },
+   "out": "x"
+  },
+  {
+   "list": null,
+   "active": null,
+   "out": null
+  }
+ ],
  "minimizeGame": [
   {
    "body": [
@@ -4054,6 +4194,36 @@
     }
    },
    "out": null
+  },
+  {
+   "body": [
+    {
+     "championName": "Ahri",
+     "team": "ORDER",
+     "isMe": true,
+     "riotId": "a#b",
+     "items": []
+    },
+    {
+     "championName": "Ahri",
+     "team": "CHAOS",
+     "isMe": "yes",
+     "items": []
+    }
+   ],
+   "out": [
+    {
+     "championName": "Ahri",
+     "team": "ORDER",
+     "isMe": true,
+     "items": []
+    },
+    {
+     "championName": "Ahri",
+     "team": "CHAOS",
+     "items": []
+    }
+   ]
   }
  ],
  "siteAllowed": [

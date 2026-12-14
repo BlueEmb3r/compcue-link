@@ -140,9 +140,12 @@ impl Reader {
         self.get_json(self.creds.port, path, Some(self.basic()), Duration::from_millis(2500)).await
     }
 
-    /// The game's own local API (port 2999, loopback, no password): one fixed read, the player list. None when no game answers.
+    /// The game's own local API (port 2999, loopback, no password): two fixed reads, the player list and the active player. None when no game answers.
     pub async fn game(&self) -> Option<Value> {
-        self.get_json(GAME_PORT, "/liveclientdata/playerlist", None, Duration::from_millis(1500)).await.ok()
+        let list = self.get_json(GAME_PORT, "/liveclientdata/playerlist", None, Duration::from_millis(1500)).await.ok()?;
+        // which seat is the player's own: the game's active player, matched by Riot ID (only that mark leaves, no names)
+        let active = self.get_json(GAME_PORT, "/liveclientdata/activeplayer", None, Duration::from_millis(1500)).await.ok();
+        Some(crate::contract::mark_active(&list, active.as_ref()))
     }
 }
 

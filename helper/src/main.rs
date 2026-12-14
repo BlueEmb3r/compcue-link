@@ -113,6 +113,8 @@ impl Ctx {
         if let Some(u) = &s.update {
             j["update"] = json!(u);
         }
+        // may a restart happen now (the Windows tray program installs updates only when this is true)
+        j["idle"] = json!(contract::may_update(&s.state, self.league_phase.lock().unwrap().as_deref()));
         j["site"] = json!(self.site);
         j["version"] = json!(VERSION);
         j["pid"] = json!(std::process::id());
@@ -139,7 +141,12 @@ impl Ctx {
         self.set(|s| s.state = state.to_string());
     }
     pub fn phase(&self, phase: &str) {
+        let before = self.may_update();
         *self.league_phase.lock().unwrap() = Some(phase.to_string());
+        if self.may_update() != before {
+            let s = self.status.lock().unwrap();
+            self.write_status(&s);
+        }
     }
     /// The site says a newer helper is out: a hint only, the updater looks at the release address itself.
     pub fn latest(&self, version: &str) {

@@ -53,6 +53,11 @@ GOT="$(shasum -a 256 "$TMP/$ZIP" | awk '{ print $1 }')"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 pkill -x CompCueLink 2>/dev/null || true
 pkill -x compcue-link 2>/dev/null || true
+# a copy that was not started by launchd, or that ignores the polite stop, must really be gone: otherwise "open" below
+# only brings the old copy forward and the update never starts (seen on a Mac that kept 0.5.0 running for weeks)
+i=0; while { pgrep -x CompCueLink || pgrep -x compcue-link; } >/dev/null 2>&1 && [ "$i" -lt 5 ]; do sleep 1; i=$((i + 1)); done
+pkill -9 -x CompCueLink 2>/dev/null || true
+pkill -9 -x compcue-link 2>/dev/null || true
 
 mkdir -p "$HOME/Applications" "$TMP/out"
 ditto -x -k "$TMP/$ZIP" "$TMP/out"

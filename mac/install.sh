@@ -21,6 +21,12 @@ APP="$HOME/Applications/CompCue Link.app"
 AGENT="$HOME/Library/LaunchAgents/com.compcue.link.plist"
 LABEL="com.compcue.link"
 
+# an update started by the helper has no screen: keep what happens in update.log next to the helper's own log
+if [ "$UPDATE" = 1 ]; then
+  LOGDIR="$HOME/Library/Application Support/CompCue"
+  if [ -d "$LOGDIR" ]; then exec >"$LOGDIR/update.log" 2>&1; fi
+  printf 'update started %s as uid %s\n' "$(date -u +%FT%TZ)" "$(id -u)"
+fi
 say() { printf '%s\n' "$*"; }
 fail() { say "CompCue Link was not installed: $*" >&2; exit 1; }
 
@@ -51,13 +57,16 @@ GOT="$(shasum -a 256 "$TMP/$ZIP" | awk '{ print $1 }')"
 
 # stop the copy that is running (the token and settings stay where they are)
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+running() { pgrep -x CompCueLink; pgrep -x compcue-link; }
+echo "running before: $(running | tr '\n' ' ')"
 pkill -x CompCueLink 2>/dev/null || true
 pkill -x compcue-link 2>/dev/null || true
 # a copy that was not started by launchd, or that ignores the polite stop, must really be gone: otherwise "open" below
 # only brings the old copy forward and the update never starts (seen on a Mac that kept 0.5.0 running for weeks)
-i=0; while { pgrep -x CompCueLink || pgrep -x compcue-link; } >/dev/null 2>&1 && [ "$i" -lt 5 ]; do sleep 1; i=$((i + 1)); done
-pkill -9 -x CompCueLink 2>/dev/null || true
-pkill -9 -x compcue-link 2>/dev/null || true
+i=0; while [ -n "$(running)" ] && [ "$i" -lt 5 ]; do sleep 1; i=$((i + 1)); done
+for pid in $(running); do kill -9 "$pid" 2>/dev/null && echo "force-stopped $pid" || echo "could not stop $pid"; done
+sleep 1
+echo "running after: $(running | tr '\n' ' ')"
 
 mkdir -p "$HOME/Applications" "$TMP/out"
 ditto -x -k "$TMP/$ZIP" "$TMP/out"
@@ -101,6 +110,7 @@ if [ "$SITE" != "https://compcue.aflince.com" ]; then
 else
   open "$APP"
 fi
+echo "started: $(sleep 3; running | tr '\n' ' ')"
 
 if [ "$UPDATE" = 1 ]; then say "CompCue Link is up to date."; else
   say ""

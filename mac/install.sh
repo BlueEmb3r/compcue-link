@@ -57,10 +57,10 @@ GOT="$(shasum -a 256 "$TMP/$ZIP" | awk '{ print $1 }')"
 
 # stop the copy that is running (the token and settings stay where they are)
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-running() { pgrep -x CompCueLink; pgrep -x compcue-link; }
+running() { /usr/bin/pgrep -x CompCueLink; /usr/bin/pgrep -x compcue-link; }
 echo "running before: $(running | tr '\n' ' ')"
-pkill -x CompCueLink 2>/dev/null || true
-pkill -x compcue-link 2>/dev/null || true
+/usr/bin/pkill -x CompCueLink 2>/dev/null || true
+/usr/bin/pkill -x compcue-link 2>/dev/null || true
 # a copy that was not started by launchd, or that ignores the polite stop, must really be gone: otherwise "open" below
 # only brings the old copy forward and the update never starts (seen on a Mac that kept 0.5.0 running for weeks)
 i=0; while [ -n "$(running)" ] && [ "$i" -lt 5 ]; do sleep 1; i=$((i + 1)); done
@@ -74,6 +74,24 @@ ditto -x -k "$TMP/$ZIP" "$TMP/out"
 rm -rf "$APP"
 mv "$TMP/out/CompCue Link.app" "$APP"
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+
+# The files are in place. An update started by the helper cannot always see the old copy by name (pgrep found nothing
+# although both processes were running), so stop the helper by the process id it keeps in link.lock. It leaves
+# cleanly and the menu bar app starts it again from the files that were just installed.
+if [ "$UPDATE" = 1 ] && [ -f "$LOGDIR/link.lock" ]; then
+  HPID="$(cat "$LOGDIR/link.lock" 2>/dev/null || true)"
+  case "$HPID" in
+    ""|*[!0-9]*) echo "link.lock does not hold a process id" ;;
+    *)
+      if kill -0 "$HPID" 2>/dev/null; then
+        kill "$HPID" 2>/dev/null && echo "asked helper $HPID to stop" || echo "could not signal helper $HPID"
+        i=0; while kill -0 "$HPID" 2>/dev/null && [ "$i" -lt 6 ]; do sleep 1; i=$((i + 1)); done
+        if kill -0 "$HPID" 2>/dev/null; then kill -9 "$HPID" 2>/dev/null && echo "force-stopped helper $HPID" || echo "helper $HPID still running"; fi
+      else
+        echo "helper $HPID is not running"
+      fi ;;
+  esac
+fi
 
 # start at login, unless the player switched it off in the menu before this update
 if [ "$UPDATE" = 0 ] || [ -f "$AGENT" ]; then

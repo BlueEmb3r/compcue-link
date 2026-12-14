@@ -192,6 +192,10 @@ async fn session(token: &str, creds: Creds, ctx: &Arc<Ctx>) -> SessionEnd {
     look.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut first_beat = true;
     let mut greeted = false;
+    // for the log line that says why a connection ended: how many heartbeats went out and came back, and whether
+    // this computer was paused (asleep, or the app stalled) between two beats
+    let (mut pings, mut pauses, mut longest_pause) = (0u32, 0u32, 0u64);
+    let mut last_beat_wall = std::time::SystemTime::now();
 
     let end = loop {
         if !greeted {
@@ -278,6 +282,15 @@ async fn session(token: &str, creds: Creds, ctx: &Arc<Ctx>) -> SessionEnd {
             },
             // the heartbeat: ping every beat; once the site has answered one, a site that stops answering is gone
             _ = beat.tick() => {
+                // a beat comes every 15 s: a much longer wall-clock gap means this computer was paused
+                let now_wall = std::time::SystemTime::now();
+                let gap = now_wall.duration_since(last_beat_wall).map(|d| d.as_secs()).unwrap_or(0);
+                last_beat_wall = now_wall;
+                if gap > 40 {
+                    pauses += 1;
+                    longest_pause = longest_pause.max(gap);
+                    ctx.log(&format!("This computer was paused for {gap} s (asleep, or the app was stalled)."));
+                }
                 if !first_beat {
                     let since = last_pong.unwrap_or(opened_at).elapsed();
                     if pongs > 0 && since > Duration::from_millis(contract::LINK_PONG_LATE_MS) {
@@ -291,6 +304,7 @@ async fn session(token: &str, creds: Creds, ctx: &Arc<Ctx>) -> SessionEnd {
                     if heard.elapsed() > Duration::from_secs(45) { break closed(ctx, opened_at, 1006, "no answer to pings"); }
                 }
                 first_beat = false;
+                pings += 1;
                 send!(contract::LINK_PING);
                 if ws.send(Message::Ping(Vec::new().into())).await.is_err() { break closed(ctx, opened_at, 1006, ""); }
             }
@@ -299,6 +313,13 @@ async fn session(token: &str, creds: Creds, ctx: &Arc<Ctx>) -> SessionEnd {
     if let Some(t) = events_task {
         t.abort();
     }
+    // why it ended, in numbers: read this next to the site's own log (compcue.aflince.com keeps about an hour)
+    ctx.log(&format!(
+        "Connection report: lasted {} s, heard from the site {} s ago, last heartbeat answer {}, heartbeats sent {pings}, answered {pongs}, paused {pauses}x (longest {longest_pause} s), game phase {phase}.",
+        opened_at.elapsed().as_secs(),
+        heard.elapsed().as_secs(),
+        last_pong.map_or("never".to_string(), |t| format!("{} s ago", t.elapsed().as_secs())),
+    ));
     let _ = tokio::time::timeout(Duration::from_secs(2), ws.close(None)).await;
     end
 }

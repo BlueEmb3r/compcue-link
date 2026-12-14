@@ -34,6 +34,17 @@ fn candidate_dirs() -> Vec<PathBuf> {
             add(Path::new(&home).join("Applications/League of Legends.app/Contents/LoL"));
         }
     } else if cfg!(windows) {
+        // Riot's own list of where each game is installed (any drive, any folder name)
+        if let Some(pd) = std::env::var_os("ProgramData").filter(|p| !p.is_empty()) {
+            let file = Path::new(&pd).join("Riot Games").join("RiotClientInstalls.json");
+            if let Some(j) = std::fs::read_to_string(file).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) {
+                if let Some(m) = j.get("associated_client").and_then(|v| v.as_object()) {
+                    for k in m.keys().filter(|k| k.to_lowercase().contains("league of legends")).take(4) {
+                        add(PathBuf::from(k.replace('/', "\\")));
+                    }
+                }
+            }
+        }
         for d in ["C", "D", "E", "F"] {
             add(PathBuf::from(format!("{d}:\\Riot Games\\League of Legends")));
         }
@@ -78,6 +89,13 @@ pub async fn find_client() -> Option<Creds> {
             return Some(Creds { port, password, install_dir: Some(dir.to_string_lossy().into_owned()), via: "lockfile" });
         }
     }
+    // the process scan starts a program (PowerShell on Windows): while nothing runs, look at most every 15 s
+    static LAST_SCAN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if now.saturating_sub(LAST_SCAN.load(std::sync::atomic::Ordering::Relaxed)) < 15 {
+        return None;
+    }
+    LAST_SCAN.store(now, std::sync::atomic::Ordering::Relaxed);
     for line in client_command_lines().await {
         if let Some((port, password, install_dir)) = contract::parse_command_line(&line) {
             // prefer the lockfile in the reported folder (it has the current password if the client restarted)
@@ -86,6 +104,7 @@ pub async fn find_client() -> Option<Creds> {
                     return Some(Creds { port, password, install_dir, via: "lockfile" });
                 }
             }
+            LAST_SCAN.store(0, std::sync::atomic::Ordering::Relaxed); // found: the next look after a close is immediate
             return Some(Creds { port, password, install_dir, via: "process" });
         }
     }

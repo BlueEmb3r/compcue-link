@@ -72,6 +72,31 @@ fn run_mac_update(ctx: &Ctx) -> bool {
     }
 }
 
+/// The version written in the app bundle this helper runs from (Contents/Info.plist), if it can be read.
+fn installed_version() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let plist = std::fs::read_to_string(exe.parent()?.parent()?.join("Info.plist")).ok()?;
+    let rest = plist.split("<key>CFBundleShortVersionString</key>").nth(1)?;
+    let v = rest.split("<string>").nth(1)?.split("</string>").next()?.trim().to_string();
+    version_shaped(&v).then_some(v)
+}
+
+/// The installer put newer files on disk but this copy is still the old one in memory (the installer could not
+/// stop it): leave on our own. The menu bar app starts the helper again from the files on disk.
+fn restart_into_installed(ctx: &Ctx) {
+    if let Some(v) = installed_version() {
+        if older_than(VERSION, &v) {
+            ctx.log(&format!("Version {v} is installed. Restarting into it."));
+            let lock = ctx.file("link.lock");
+            if std::fs::read_to_string(&lock).ok().as_deref() == Some(&std::process::id().to_string()) {
+                let _ = std::fs::remove_file(lock);
+            }
+            ctx.set(|s| s.state = "stopped".into());
+            std::process::exit(0);
+        }
+    }
+}
+
 pub async fn run(ctx: Arc<Ctx>, mut hints: mpsc::UnboundedReceiver<String>) {
     let http = reqwest::Client::new();
     let mut pending: Option<String> = None;
@@ -118,6 +143,9 @@ pub async fn run(ctx: Arc<Ctx>, mut hints: mpsc::UnboundedReceiver<String>) {
         if pending.is_some() && due && ctx.may_update() && run_mac_update(&ctx) {
             last_try = Some(Instant::now());
             ctx.log("Updating now. CompCue Link restarts by itself. (If this line comes back, read update.log next to this file.)");
+            // the installer stops this copy itself; if it could not, but the new files are in place, leave on our own
+            tokio::time::sleep(Duration::from_secs(90)).await;
+            restart_into_installed(&ctx);
         }
     }
 }

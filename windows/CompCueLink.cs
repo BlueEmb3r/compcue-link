@@ -411,7 +411,7 @@ sealed class Tray : ApplicationContext
     // icon, the helper and the files are only ever touched from one place. If any step fails nothing is left half done:
     // the files that were there are put back, the helper starts again, and it is tried again in 30 minutes.
 
-    bool updating;
+    bool updating, idle;
     volatile string staged;      // folder with the two checked program files, ready to go in
     DateTime updateAfter = DateTime.MinValue;
     // the helper is inside the tray program: the new copy writes its own helper when it starts
@@ -429,7 +429,8 @@ sealed class Tray : ApplicationContext
         if (Paths.Packaged || quitting || update == null || !Paths.Version.IsMatch(update)) return;
         // only what the helper this program started says now: a status file left by an earlier copy is not a reason
         try { if (helper == null || helper.HasExited || statusPid != helper.Id) return; } catch { return; }
-        if (state != "waiting" && state != "pairing" && state != "offline" && state != "update") return;
+        // League closed, or open and idle (the helper says so in status.json: not in a queue, champ select or game)
+        if (state != "waiting" && state != "pairing" && state != "offline" && state != "update" && !(state == "connected" && idle)) return;
         if (staged != null) { string dir = staged; staged = null; Swap(dir); return; }
         if (updating || DateTime.UtcNow < updateAfter) return;
         updating = true;
@@ -521,6 +522,7 @@ sealed class Tray : ApplicationContext
             string text = File.ReadAllText(Path.Combine(Paths.Dir, "status.json"));
             Dictionary<string, object> j = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text);
             string s = Str(j, "state"), c = Str(j, "code"), u = Str(j, "update");
+            object iv; bool newIdle = j.TryGetValue("idle", out iv) && iv is bool && (bool)iv;
             statusSite = Str(j, "site"); version = Str(j, "version");
             object pid; statusPid = j.TryGetValue("pid", out pid) && pid is int ? (int)pid : 0;
             if (s == null) return;
@@ -528,7 +530,7 @@ sealed class Tray : ApplicationContext
             if (c != null && !Paths.Code.IsMatch(c)) c = null;
             bool changed = s != state || c != code || u != update;
             bool newCode = s == "pairing" && c != null && c != code;
-            state = s; code = c; update = u;
+            state = s; code = c; update = u; idle = newIdle;
             if (changed) Render();
             if (newCode) Welcome();
         }

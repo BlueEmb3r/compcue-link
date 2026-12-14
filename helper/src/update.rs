@@ -9,7 +9,7 @@
 //! release's SHA256SUMS, swaps the app and starts it. On Windows the helper only writes the newer version into
 //! status.json: the tray app installs it (the zip copy), or the Microsoft Store does.
 //! Never during a queue, a champ select or a game (contract::may_update): a newer version found then waits and is
-//! tried again every 2 minutes, so it goes in as soon as the player is back in the client.
+//! tried again as soon as the player is back in the client (a try that leaves this copy running is not repeated for 30 minutes).
 use crate::contract::{older_than, version_shaped};
 use crate::session::VERSION;
 use crate::Ctx;
@@ -49,7 +49,9 @@ fn run_mac_update(ctx: &Ctx) -> bool {
     }
     let mut cmd = std::process::Command::new("/bin/sh");
     cmd.args(["-c", &format!("curl -fsSL \"{RELEASES}/install.sh\" | sh -s -- --update")]);
-    cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    // what the installer says goes to update.log (overwritten each try), so a failing update can be read afterwards
+    let out = || std::fs::File::create(ctx.file("update.log")).map(std::process::Stdio::from).unwrap_or_else(|_| std::process::Stdio::null());
+    cmd.stdin(std::process::Stdio::null()).stdout(out()).stderr(out());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -74,6 +76,9 @@ pub async fn run(ctx: Arc<Ctx>, mut hints: mpsc::UnboundedReceiver<String>) {
     let http = reqwest::Client::new();
     let mut pending: Option<String> = None;
     let mut hinted: Option<(String, Instant)> = None;
+    // the installer replaces this helper, so a try that leaves it running did not work: wait before the next one
+    // instead of starting an installer every 2 minutes for weeks
+    let mut last_try: Option<Instant> = None;
     let first = tokio::time::sleep(Duration::from_secs(20));
     tokio::pin!(first);
     let mut first_done = false;
@@ -109,8 +114,10 @@ pub async fn run(ctx: Arc<Ctx>, mut hints: mpsc::UnboundedReceiver<String>) {
                 pending = Some(latest);
             }
         }
-        if pending.is_some() && ctx.may_update() && run_mac_update(&ctx) {
-            ctx.log("Updating now. CompCue Link restarts by itself.");
+        let due = last_try.map_or(true, |t| t.elapsed() > Duration::from_secs(30 * 60));
+        if pending.is_some() && due && ctx.may_update() && run_mac_update(&ctx) {
+            last_try = Some(Instant::now());
+            ctx.log("Updating now. CompCue Link restarts by itself. (If this line comes back, read update.log next to this file.)");
         }
     }
 }

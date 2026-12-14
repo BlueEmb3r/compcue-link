@@ -17,6 +17,10 @@ on:
         description: "Publish a release for the version in package.json"
         type: boolean
         default: false
+      store_check:
+        description: "Only check the Microsoft Store sign-in (reads the app, changes nothing)"
+        type: boolean
+        default: false
 # least privilege: building needs to read the code and nothing else
 permissions:
   contents: read
@@ -357,3 +361,37 @@ jobs:
           gh release create "$V" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CompCue Link $V" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # sends the release's Store package to Partner Center and submits it for certification (the Store signs and publishes it)
+  # needs the repository secrets STORE_TENANT_ID, STORE_CLIENT_ID, STORE_CLIENT_SECRET and the variable STORE_PRODUCT_ID; skipped without them
+  store:
+    needs: [release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: windows-store, path: store }
+      - name: Submit to the Microsoft Store
+        run: |
+          if [ -z "$STORE_CLIENT_SECRET" ]; then echo "no Store secrets set: skipped"; exit 0; fi
+          node scripts/store-submit.mjs store/CompCueLink-store.msix
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+          STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
+
+  # a manual check of the Store credentials: signs in to Partner Center and reads the app, changes nothing
+  store-check:
+    if: github.event_name == 'workflow_dispatch' && inputs.store_check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: DRY_RUN=1 node scripts/store-submit.mjs unused.msix
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+          STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}

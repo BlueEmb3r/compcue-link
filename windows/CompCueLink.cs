@@ -254,6 +254,27 @@ static class Setup
         catch { }
     }
 
+    /// This copy gives way to the Store copy: what it put on this computer is removed except the data folder (the PC's
+    /// connection), and a hidden command opens the Store copy once this program has closed (it holds the one-icon lock
+    /// until then) and removes this folder.
+    public static void RemoveForStore(string family)
+    {
+        StopAt(Paths.InstallDir);
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Run", true)) if (k != null) k.DeleteValue("CompCueLink", false); } catch { }
+        try { Registry.CurrentUser.DeleteSubKeyTree("Software\\Classes\\compcue-link", false); } catch { }
+        try { File.Delete(Paths.Shortcut); } catch { }
+        try
+        {
+            string cmd = "/c ping -n 4 127.0.0.1 >nul & explorer.exe \"shell:AppsFolder\\" + family + "!CompCueLink\"";
+            if (Paths.InstallDir.EndsWith("\\CompCue", StringComparison.OrdinalIgnoreCase) && Directory.Exists(Paths.InstallDir))
+                cmd += " & ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + Paths.InstallDir + "\"";
+            ProcessStartInfo i = new ProcessStartInfo("cmd.exe", cmd);
+            i.UseShellExecute = false; i.CreateNoWindow = true; i.WorkingDirectory = Path.GetTempPath();
+            Process.Start(i).Dispose();
+        }
+        catch { }
+    }
+
     /// A Start menu entry, so it can be found and started like any program.
     public static void StartMenu()
     {
@@ -280,6 +301,8 @@ sealed class Tray : ApplicationContext
     readonly string site;
     Process helper;
     bool quitting;
+    /// Set (on a background thread) when the Microsoft Store copy of this program is installed for this user: this copy then hands over to it.
+    volatile string storeFamily;
     int restarts;
     DateTime startAgainAt = DateTime.MinValue;
     string state = "starting", code, statusSite, version, update;
@@ -302,6 +325,7 @@ sealed class Tray : ApplicationContext
         if (!Paths.Packaged) { CleanOld(); RegisterProtocol(); FirstRunStartup(); }
         Render();
         StartHelper();
+        if (!Paths.Packaged) WatchForStoreCopy();
         timer.Interval = 2000;
         timer.Tick += delegate { Tick(); };
         timer.Start();
@@ -313,6 +337,56 @@ sealed class Tray : ApplicationContext
     // ---- the helper
 
     /// A helper left behind by a copy of this program that was ended the hard way.
+    // ---- the Store copy replaces this one
+    // Someone who installed the copy from the release and later gets CompCue Link from the Microsoft Store would have two
+    // programs that both start with Windows and both claim the site's button. The Store copy cannot remove this one (a
+    // packaged program's changes to files and the registry outside its package are not real), so this copy looks for the
+    // Store package, and when it is there hands over: it closes, drops its start-with-Windows entry, its button
+    // registration and its files, and opens the Store copy. The connection of this PC (the files in its data folder)
+    // stays, so nothing needs to be paired again.
+    void WatchForStoreCopy()
+    {
+        Thread t = new Thread(delegate()
+        {
+            Thread.Sleep(20000);
+            while (!quitting && storeFamily == null)
+            {
+                string f = FindStoreFamily();
+                if (f != null) { storeFamily = f; return; }
+                Thread.Sleep(30 * 60 * 1000);
+            }
+        });
+        t.IsBackground = true; t.Start();
+    }
+
+    /// The package family name of the Store copy for this user, or null.
+    static string FindStoreFamily()
+    {
+        try
+        {
+            ProcessStartInfo i = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Command \"(Get-AppxPackage -Name AndrsLince.CompCueLink | Select-Object -First 1).PackageFamilyName\"");
+            i.UseShellExecute = false; i.CreateNoWindow = true; i.RedirectStandardOutput = true;
+            using (Process p = Process.Start(i))
+            {
+                string o = p.StandardOutput.ReadToEnd().Trim();
+                if (!p.WaitForExit(30000)) { try { p.Kill(); } catch { } return null; }
+                return Regex.IsMatch(o, @"^AndrsLince\.CompCueLink_[a-z0-9]+$") ? o : null;
+            }
+        }
+        catch { return null; }
+    }
+
+    void HandOverToStore(string family)
+    {
+        quitting = true;
+        timer.Stop();
+        try { if (helper != null && !helper.HasExited) { helper.Kill(); helper.WaitForExit(5000); } } catch { }
+        StopStrays();
+        Setup.RemoveForStore(family);
+        icon.Visible = false;
+        ExitThread();
+    }
+
     void StopStrays()
     {
         try
@@ -341,6 +415,7 @@ sealed class Tray : ApplicationContext
     void Tick()
     {
         if (quitting) return;
+        if (storeFamily != null) { HandOverToStore(storeFamily); return; }
         if (helper != null && helper.HasExited)
         {
             helper.Dispose(); helper = null;

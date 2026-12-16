@@ -1,6 +1,6 @@
 {
  "note": "Made by scripts/link/contract.ts from the app's TypeScript. Do not edit: the helper's tests read it.",
- "version": "0.5.6",
+ "version": "0.5.7",
  "constants": {
   "LINK_PROTOCOL": 1,
   "LINK_PING": "{\"t\":\"ping\"}",

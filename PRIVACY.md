@@ -4,12 +4,12 @@ CompCue Link is a small program that connects the League of Legends client on yo
 CompCue (https://compcue.aflince.com). This page says what it reads, what it sends and what it keeps. The program is
 open source, so every statement here can be checked against the code in this repository.
 
-Last updated: November 20, 2026.
+Last updated: December 29, 2026.
 
 ## What it reads
 
 Only the League client running on your own computer, and only by asking the client's own local interface. It can read
-these things and nothing else (the list is fixed inside the program, in `src/shared/link.ts`):
+these things and nothing else (the list is fixed inside the program, in `helper/src/contract.rs`):
 
 - whether you are in a lobby, in champ select or in a game
 - your lobby: who is in your party (their player ids)
@@ -22,9 +22,12 @@ these things and nothing else (the list is fixed inside the program, in `src/sha
 
 It never reads the game's memory, your chat, your friends list, your password or your payment details.
 It never reads other files on your computer. It cannot pick, ban, accept a match or click anything: it has no way to
-write to the client. While a game is being played it sends the fact that a game is in progress and, when the
-site asks for your build options, the scoreboard: the champion, side, level and items of the ten players, as you see
-them with Tab (read from the game's own local API on your computer). No player names, scores or gold are sent.
+write to the client. During a game Link reports the phase. When the site asks for live advice,
+Link reads the player list, active player, game stats and events. It sends the champions, teams, levels,
+items and a mark on your seat. It can also send your role, the current game minute, whether your health
+is below half, whether the team kill gap is at least three ahead, at least three behind or closer, and
+whether either team took a non-Elder dragon within four minutes. Names, individual scores, exact health,
+gold and raw events stay on your computer during this read.
 
 ## What it sends, and where
 

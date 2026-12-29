@@ -51,6 +51,10 @@ fn what_leaves_the_computer() {
         // and in the same order, so both helpers send the same bytes
         assert_eq!(out.to_string(), c["out"].to_string());
     }
+    assert_eq!(cases("gameReads"), json!(GAME_READS).as_array().unwrap().clone());
+    for c in cases("context") {
+        assert_eq!(game_context(&c["list"], &c["stats"], &c["clock"], &c["events"]).unwrap_or_default(), c["out"]);
+    }
     for c in cases("markActive") {
         let active = if c["active"].is_null() { None } else { Some(&c["active"]) };
         assert_eq!(mark_active(&c["list"], active), c["out"], "mark {}", c["list"]);

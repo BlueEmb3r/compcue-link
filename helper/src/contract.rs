@@ -255,6 +255,60 @@ pub fn mark_active(list: &Value, active: Option<&Value>) -> Value {
     )
 }
 
+/// Game reads are fixed here. The remote game message has no URL field.
+pub const GAME_READS: [&str; 4] = [
+    "/liveclientdata/playerlist",
+    "/liveclientdata/activeplayer",
+    "/liveclientdata/gamestats",
+    "/liveclientdata/eventdata",
+];
+
+fn role(value: &Value) -> bool {
+    matches!(value.as_str(), Some("TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY"))
+}
+
+pub fn game_context(list: &Value, stats: &Value, clock: &Value, events: &Value) -> Option<Value> {
+    let rows = list.as_array()?;
+    let mut marked = rows.iter().filter(|p| p["isMe"] == true);
+    let me = marked.next()?;
+    if marked.next().is_some() || !matches!(me["team"].as_str(), Some("ORDER" | "CHAOS")) {
+        return None;
+    }
+    let mut out = Map::new();
+    if role(&me["position"]) {
+        out.insert("role".into(), me["position"].clone());
+    }
+    if let (Some(hp), Some(max)) = (stats["currentHealth"].as_f64(), stats["maxHealth"].as_f64()) {
+        if hp > 0.0 && hp <= max {
+            out.insert("low".into(), Value::Bool(hp < max / 2.0));
+        }
+    }
+    if rows.len() == 10 && ["ORDER", "CHAOS"].iter().all(|t| rows.iter().filter(|p| p["team"] == *t).count() == 5) {
+        let gap = rows.iter().try_fold(0i64, |sum, p| {
+            let kills = p["scores"]["kills"].as_i64().filter(|k| (0..=9007199254740991).contains(k))?;
+            Some(if p["team"] == me["team"] { sum + kills } else { sum - kills })
+        });
+        if let Some(k) = gap {
+            out.insert("lead".into(), Value::from(if k >= 3 { 2 } else if k <= -3 { 0 } else { 1 }));
+        }
+    }
+    if let Some(now) = clock["gameTime"].as_f64().filter(|n| (0.0..86400.0).contains(n)) {
+        out.insert("minute".into(), Value::from((now / 60.0) as u64));
+        if let Some(log) = events["Events"].as_array().filter(|a| !a.is_empty()) {
+            let recent = log.iter().try_fold(false, |found, e| {
+                if e["EventName"].as_str()? != "DragonKill" { return Some(found); }
+                let kind = e["DragonType"].as_str().filter(|s| !s.is_empty())?;
+                let when = e["EventTime"].as_f64()?;
+                Some(found || (kind != "Elder" && when <= now && when > now - 240.0))
+            });
+            if let Some(v) = recent {
+                out.insert("recent".into(), Value::Bool(v));
+            }
+        }
+    }
+    (!out.is_empty()).then_some(Value::Object(out))
+}
+
 /// The scoreboard of the game in progress, cut to champion, side, level and item ids. None when it is not a list.
 pub fn minimize_game(body: &Value) -> Option<Value> {
     let list = body.as_array()?;
@@ -269,6 +323,16 @@ pub fn minimize_game(body: &Value) -> Option<Value> {
                 // the one seat marked as the player's own (mark_active); no names leave the computer
                 if p.get("isMe") == Some(&Value::Bool(true)) {
                     o.insert("isMe".into(), Value::Bool(true));
+                    let c = &p["context"];
+                    let mut ctx = Map::new();
+                    for (key, valid) in [
+                        ("role", role(&c["role"])), ("low", c["low"].is_boolean()),
+                        ("recent", c["recent"].is_boolean()), ("lead", c["lead"].as_u64().is_some_and(|v| v <= 2)),
+                        ("minute", c["minute"].as_u64().is_some_and(|v| v <= 1440)),
+                    ] {
+                        if valid { ctx.insert(key.into(), c[key].clone()); }
+                    }
+                    if !ctx.is_empty() { o.insert("context".into(), Value::Object(ctx)); }
                 }
                 let items = match p.get("items") {
                     Some(Value::Array(a)) => a.iter().take(12).map(|i| pick(Some(i), &["itemID"])).collect(),

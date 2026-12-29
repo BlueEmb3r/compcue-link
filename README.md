@@ -21,10 +21,11 @@ draft coach can give you pick and ban options live. This repository is everythin
 - **It sends only what the coach uses.** Every answer is cut down first (`minimize` in `helper/src/contract.rs`): chat tokens and
   the game server's address and keys never leave your computer.
 - **It only talks to the CompCue site over https.**
-- **During a game it reads one thing, and only when the site asks: the scoreboard.** The champion, side, level and
-  items of the ten players (what you see with Tab), from the game's own local API on your computer, for your own
-  build options (`minimize_game` in `helper/src/contract.rs`). No names, no scores, no gold. From the League client it
-  still forwards only the game phase.
+- **During a game**, only when the site asks, Link reads the player list, active player, game stats and events
+  through four fixed local GETs. It sends scoreboard champions, teams, levels, items and your seat. For map
+  comparisons it sends your role, game minute, whether you are below half health, the team kill gap grouped
+  into three ranges and whether either team took a non-Elder dragon in the last four minutes.
+  Names, individual scores, exact health, gold and raw events stay on your computer during this read.
 - **It never touches the game process or its memory.** It uses only the League client's local HTTP API.
 
 ## Use

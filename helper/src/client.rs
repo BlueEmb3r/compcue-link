@@ -159,12 +159,18 @@ impl Reader {
         self.get_json(self.creds.port, path, Some(self.basic()), Duration::from_millis(2500)).await
     }
 
-    /// The game's own local API (port 2999, loopback, no password): two fixed reads, the player list and the active player. None when no game answers.
+    /// Independent reads on loopback only. A missed optional read never loses the build.
     pub async fn game(&self) -> Option<Value> {
-        let list = self.get_json(GAME_PORT, "/liveclientdata/playerlist", None, Duration::from_millis(1500)).await.ok()?;
-        // which seat is the player's own: the game's active player, matched by Riot ID (only that mark leaves, no names)
-        let active = self.get_json(GAME_PORT, "/liveclientdata/activeplayer", None, Duration::from_millis(1500)).await.ok();
-        Some(crate::contract::mark_active(&list, active.as_ref()))
+        use crate::contract::{game_context, mark_active, GAME_READS};
+        let read = |i: usize| self.get_json(GAME_PORT, GAME_READS[i], None, Duration::from_millis(1500));
+        let (list, active, clock, events) = tokio::join!(read(0), read(1), read(2), read(3));
+        let active = active.unwrap_or_default();
+        let mut marked = mark_active(&list.ok()?, Some(&active));
+        if let Some(ctx) = game_context(&marked, &active["championStats"], &clock.unwrap_or_default(), &events.unwrap_or_default()) {
+            let seat = marked.as_array_mut()?.iter_mut().find(|p| p["isMe"] == true)?;
+            seat["context"] = ctx;
+        }
+        Some(marked)
     }
 }
 

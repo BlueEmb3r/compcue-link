@@ -1,6 +1,6 @@
 {
  "note": "Made by scripts/link/contract.ts from the app's TypeScript. Do not edit: the helper's tests read it.",
- "version": "0.5.7",
+ "version": "0.5.8",
  "constants": {
   "LINK_PROTOCOL": 1,
   "LINK_PING": "{\"t\":\"ping\"}",
@@ -2809,6 +2809,334 @@
    "out": null
   }
  ],
+ "gameReads": [
+  "/liveclientdata/playerlist",
+  "/liveclientdata/activeplayer",
+  "/liveclientdata/gamestats",
+  "/liveclientdata/eventdata"
+ ],
+ "context": [
+  {
+   "list": [
+    {
+     "team": "ORDER",
+     "isMe": true,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 3
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    }
+   ],
+   "stats": {
+    "currentHealth": 0,
+    "maxHealth": 100
+   },
+   "clock": {
+    "gameTime": 480
+   },
+   "events": {
+    "Events": [
+     {
+      "EventName": "DragonKill",
+      "DragonType": "Air",
+      "EventTime": 240
+     }
+    ]
+   },
+   "out": {
+    "role": "MIDDLE",
+    "lead": 2,
+    "minute": 8,
+    "recent": false
+   }
+  },
+  {
+   "list": [
+    {
+     "team": "ORDER",
+     "isMe": true,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 3
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    }
+   ],
+   "stats": {
+    "currentHealth": 50,
+    "maxHealth": 100
+   },
+   "clock": {
+    "gameTime": 480
+   },
+   "events": {
+    "Events": [
+     {
+      "EventName": "DragonKill",
+      "DragonType": "Air",
+      "EventTime": 241
+     }
+    ]
+   },
+   "out": {
+    "role": "MIDDLE",
+    "low": false,
+    "lead": 2,
+    "minute": 8,
+    "recent": true
+   }
+  },
+  {
+   "list": [
+    {
+     "team": "ORDER",
+     "isMe": true,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 3
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "ORDER",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    },
+    {
+     "team": "CHAOS",
+     "isMe": false,
+     "position": "MIDDLE",
+     "scores": {
+      "kills": 0
+     }
+    }
+   ],
+   "stats": {
+    "currentHealth": 100,
+    "maxHealth": 100
+   },
+   "clock": {
+    "gameTime": 480
+   },
+   "events": {
+    "Events": [
+     {
+      "EventName": "DragonKill",
+      "DragonType": "Elder",
+      "EventTime": 242
+     }
+    ]
+   },
+   "out": {
+    "role": "MIDDLE",
+    "low": false,
+    "lead": 2,
+    "minute": 8,
+    "recent": false
+   }
+  }
+ ],
  "markActive": [
   {
    "list": [
@@ -4168,6 +4496,34 @@
        "itemID": 11
       }
      ]
+    }
+   ]
+  },
+  {
+   "body": [
+    {
+     "isMe": true,
+     "context": {
+      "minute": 8,
+      "recent": true,
+      "role": "UTILITY",
+      "low": false,
+      "lead": 2,
+      "private": "discard"
+     }
+    }
+   ],
+   "out": [
+    {
+     "isMe": true,
+     "context": {
+      "role": "UTILITY",
+      "low": false,
+      "lead": 2,
+      "minute": 8,
+      "recent": true
+     },
+     "items": []
     }
    ]
   },
